@@ -1,0 +1,10 @@
+[package]
+name = "yurikisser-the-rust-terminal-game"
+version = "0.1.0"
+edition = "2024"
+authors = ["Lilly Bridget"]
+description = "lesbian video game"
+
+[dependencies]
+basicgame = {path = "/home/levie/Projects/rust/librarys/basicgame/"}
+random = "0.14.1"
