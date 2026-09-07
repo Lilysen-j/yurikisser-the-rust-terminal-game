@@ -7,19 +7,91 @@ use std::{
 };
 
 const PLAYER: usize = 0;
-static RANDOM: Default = random::default(SystemTime::now().duration_since(UNIX_EPOCH));
+
+///**WARNING: THISS IS NOT GAME SAVE DATA, THIS IS DATA REQUIRED FOR THE GAME**
+/// Game based stuff, basically stuff for the game
+/// contrains random and seed
+/// please pass this around to various functions
+///
+/// example on how to make new game
+/// ``` rust
+/// // random seed based off time, used for random
+/// let seed: u64 = SystemTime::now()
+///     .duration_since(UNIX_EPOCH)
+///     .unwrap()
+///     .as_secs();
+
+/// // random, allows randomness
+/// let random: Default = random::default(seed);
+
+/// let time: Duration = SystemTime::now()
+///     .duration_since(UNIX_EPOCH)
+///    .expect("time doesn't exist?? (please check your time crystal)");
+
+/// /// a list of all effects currently in the game
+/// /// these are ment to be CLONED, use ```rust clone()```
+
+/// const EFFECT_DATABASE: [Effect; 1] = [Effect::new("Hug", 3)];
+
+/// /// a list of all effects currently in the game
+//// /// these are ment to be `CLONED`, use ```rust clone()```
+/// const MOVE_DATABASE: [Move; 1] = [Move::new("Hug", 0, -2, EFFECT_DATABASE[0])];
+
+/// let mut game_data: GameData = GameData::new(seed, random,time, EFFECT_DATABASE, MOVE_DATABASE, ...);
+
+/// ```
+struct GameData {
+    seed: u64,
+    random: Default,
+    time: Duration,
+    effect_database: [Effect; 1],
+    move_database: [Move; 1],
+}
+
+impl GameData {
+    fn new(
+        seed: u64,
+        random: Default,
+        time: Duration,
+        effect_database: [Effect; 1],
+        move_database: [Move; 1],
+    ) -> Self {
+        Self {
+            seed,
+            random,
+            time,
+            effect_database,
+            move_database,
+        }
+    }
+}
+
+// the playable game experiance ------------------------------------------------
+
 fn main() {
+    // random seed based off time, used for random
+    let seed: u64 = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+
+    // random, allows randomness
+    let random: Default = random::default(seed);
+
+    let time: Duration = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("time doesn't exist?? (please check your time crystal)");
+
     /// a list of all effects currently in the game
     /// these are ment to be CLONED, use ```rust clone()```
+
     const EFFECT_DATABASE: [Effect; 1] = [Effect::new("Hug", 3)];
 
     /// a list of all effects currently in the game
     /// these are ment to be `CLONED`, use ```rust clone()```
     const MOVE_DATABASE: [Move; 1] = [Move::new("Hug", 0, -2, EFFECT_DATABASE[0])];
 
-    let time: Duration = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("time doesn't exist?? (please check your time crystal)");
+    let mut game_data: GameData = GameData::new(seed, random, time, EFFECT_DATABASE, MOVE_DATABASE);
 
     println!(
         "around {0} seconds from {1}...",
@@ -45,7 +117,7 @@ fn main() {
     player_team.push(player);
     input("press enter to start");
 
-    battle(&mut player_team, &mut enemy_team, true, &time);
+    battle(&mut player_team, &mut enemy_team, true, &mut game_data);
 }
 
 /// buffer between messages, lasts two spaces
@@ -54,36 +126,40 @@ fn big_space() {
     println!("");
 }
 
-fn player_team_move_selection(polycule_mate: usize, player_team: &mut Vec<Girl>) -> i16 {
-    let player_team_start_dialog: [&str; 6] = [
-        "my turn!",
-        "aaaawwwwww....",
-        "FUCK!!",
-        "ok!!",
-        "hehe!",
-        "i dont wanna.",
-    ];
-    player_team[polycule_mate].speak(player_team_start_dialog[RANDOM.read_u64() as usize]);
-    player_team[polycule_mate].show_moves();
-    let player_move: i16 = basicgame::input("choose a move (pick number): ")
-        .parse()
-        .unwrap();
-    return player_move;
-}
-
+/// begin a battle!!
+/// needs a lot of variables.
+/// ```rust clear_after_battle``` means "go clear enemy team if they lose"
+/// this allows for things like bosses or reaccuring villans without remaking the team
 fn battle(
     player_team: &mut Vec<Girl>,
     enemy_team: &mut Vec<Girl>,
     clear_after_battle: bool,
-    time: &Duration,
+    game_data: &mut GameData,
 ) {
+    let mut player_turn: bool = false;
+    let mut enemy_turn: bool = true;
+    let turn_number: i16 = 0;
     clear_screen();
+
+    println!("BATTLE (log?) START!!");
+    println!("its turn {0}", turn_number);
     loop {
-        let current_selected_player_move: i16 = player_team_move_selection(PLAYER, player_team);
+        if player_turn == false {
+            enemy_turn = true;
+        } else if enemy_turn == false {
+            player_turn = true;
+        }
+
+        let current_selected_player_move: usize =
+            player_team_move_selection(game_data, PLAYER, player_team);
+        enemy_team_girl_list(enemy_team);
+        let current_enemy_girl: usize = player_enemy_target_selection();
+
+        player_team[PLAYER].current_moves[current_selected_player_move]
+            .act_on_move(&mut enemy_team[current_enemy_girl]);
 
         if enemy_team.iter().all(|f| f.alive != true) {
             println!("you won!!");
-
             break;
         }
 
@@ -97,8 +173,66 @@ fn battle(
     }
 }
 
+/// player select nove, gives usize
+fn player_team_move_selection(
+    game_data: &mut GameData,
+    polycule_mate: usize,
+    player_team: &mut Vec<Girl>,
+) -> usize {
+    let player_team_start_dialog: [&str; 6] = [
+        "my turn!",
+        "aaaawwwwww....",
+        "FUCK!!",
+        "ok!!",
+        "hehe!",
+        "i dont wanna.",
+    ];
+    let dialog_selection = game_data.random.read_u64() as usize % player_team_start_dialog.len();
+    player_team[polycule_mate].speak(player_team_start_dialog[dialog_selection]);
+    player_team[polycule_mate].show_moves();
+    let player_move: usize = basicgame::input("choose a move (pick number): ")
+        .parse()
+        .unwrap();
+    return player_move;
+}
+
+/// list the currently **alive** girls on the enemy team
+fn enemy_team_girl_list(enemy_team: &mut Vec<Girl>) {
+    println!("enemy team list");
+    let mut iter: i16 = 0;
+    for e in enemy_team {
+        if e.alive == true {
+            println!("{0}, {1}, {2} ", iter, e.alive, e.name);
+        }
+        iter += 1;
+    }
+}
+/// a mirror of ```rust enemy_team_girl_list() ```, since that was made first
+/// list the currently **alive** girls on the player team
+fn player_team_girl_list(player_team: &mut Vec<Girl>) {
+    println!("player team list");
+    let mut iter: i16 = 0;
+    for p in player_team {
+        if p.alive == true {
+            println!("{0}, {1}, {2} ", iter, p.alive, p.name);
+        }
+        iter += 1;
+    }
+}
+
+fn player_enemy_target_selection() -> usize {
+    let player_move: usize =
+        basicgame::input("choose a girl to target your attack (pick number): ")
+            .parse()
+            .unwrap();
+    player_move
+}
+
+// data -------------------------------------------------------------------------
+
 /// women, girl the main protagonists and players of the game, kissable, polyculable and otherwise structs for the world
 /// they are the main friends and enemys of this program
+#[derive(Clone)]
 struct Girl {
     /// name is a String
     name: String,
@@ -225,15 +359,34 @@ impl Move {
 
     /// do the move
     /// effects health, resistance and current effects based off move
-    fn act_on_move(&mut self, target_girl: &mut Girl) {
+    fn act_on_move(&self, target_girl: &mut Girl) {
+        self.move_impact(target_girl);
         target_girl.health += self.damage;
         target_girl.resistance += self.resistance_change;
         target_girl.current_effects.push(self.cause_effect.clone());
     }
+
+    /// this function is so when a move is acted apon
+    /// it also does the printing of stuff related to it
+    /// like damage numbers and like ... other stuff
+    /// the reaction OOHHH BIG HILL
+    fn move_impact(&self, target_girl: &mut Girl) {
+        print!(
+            "hp: {0} -> {1}",
+            target_girl.health,
+            target_girl.health + self.damage
+        );
+        if target_girl.health + self.damage < target_girl.health / 5 {
+            print!("CRIT!! by {0}", target_girl.health - self.damage);
+        }
+        println!("");
+    }
 }
 
 // im goNNa bust from all this women making
-
+// like i got other projecys and also schoolwork to do??
+// lilly gonna actually really fucking bust from making girls all day and night
+// ... how have i not worked on anyother projects than this for like the past month
 // display trait
 impl std::fmt::Display for Effect {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
