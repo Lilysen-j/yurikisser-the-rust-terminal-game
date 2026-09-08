@@ -71,18 +71,15 @@ impl GameData {
 // the playable game experiance ------------------------------------------------
 
 fn main() {
-    // random seed based off time, used for random
-    let seed: u64 = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-
-    // random, allows randomness
-    let random: Default = random::default(seed);
-
     let time: Duration = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("time doesn't exist?? (please check your time crystal)");
+
+    // random seed based off time, used for random
+    let seed: u64 = time.as_secs();
+
+    // random, allows randomness
+    let random: Default = random::default(seed);
 
     /// a list of all effects currently in the game
     /// these are ment to be CLONED, use ```rust clone()```
@@ -97,7 +94,7 @@ fn main() {
 
     println!(
         "around {0} seconds from {1}...",
-        random::default(time.as_secs()).read_u64(),
+        game_data.time.as_secs(),
         "1970-01-01 00:00:00 UTC"
     );
     big_space();
@@ -106,6 +103,7 @@ fn main() {
     let name = input("your name [;s --> ");
     let player: Girl = Girl::new(name, true, 10, 10, vec![], vec![MOVE_DATABASE[0]]);
     big_space();
+    println!("ok so your name is {0}, great. OH HEY HERE-", player.name);
     println!("here is one now!!");
     let alice: Girl = Girl::new(String::from("alice"), false, 7, 100, vec![], vec![]);
     alice.stats();
@@ -138,12 +136,27 @@ fn battle(
     clear_after_battle: bool,
     game_data: &mut GameData,
 ) {
+    // is it the player turn
     let mut player_turn: bool = false;
+    // is it the enemy's turn
     let mut enemy_turn: bool = true;
+    // number of turns the battle takese
     let mut turn_number: i16 = 0;
+    // what teammate of the player's "team" is currently active
+    let mut player_team_active: usize = PLAYER;
+    // what teammate of the player's team is currently active
+    let mut enemy_team_active: usize = 0;
     clear_screen();
 
     println!("BATTLE  START!!");
+    // ok so short explination of what going on here for my little stupid dummy scatter brain
+    // tihs loop vvv tihs one rihgt here
+    // is the battle loop, its what contains and holds all the battles, and also is the "game"
+    // sort of. every turn is a turn, that is not turn deprendant, then player turn and enemy turn alternate
+    // if player turn is true, player stuff happens
+    // if enemy turn is true, eneemy stuff happens
+    // loop ends when break happens of either enemy's are dead OR you convert them all to your polycule
+    //
     loop {
         println!("its turn {0}", turn_number);
 
@@ -159,13 +172,22 @@ fn battle(
 
         if player_turn == true {
             let current_selected_player_move: usize =
-                player_team_move_selection(game_data, PLAYER, player_team);
+                player_team_move_selection(game_data, player_team_active, player_team);
             enemy_team_girl_list(enemy_team);
             let current_enemy_girl: usize = player_enemy_target_selection();
-
-            player_team[PLAYER].current_moves[current_selected_player_move]
+            // this just acts on a move YOU selected.
+            // from what i know about my game, you can spiff it by just like, picking a number not assinged to any move
+            player_team[player_team_active].current_moves[current_selected_player_move]
                 .act_on_move(&mut enemy_team[current_enemy_girl]);
+            player_team[player_team_active].current_moves[current_selected_player_move]
+                .move_impact(&mut enemy_team[current_enemy_girl]);
+            player_team_active += 1;
         } else if enemy_turn == true {
+            // ok so the enemy must do stuff
+            // do i want the enemy to go like pong where its like bouncy or whatever player turn
+            // then enemy turn 1, then player, then enemy pretty much with enemys and player team on their own selection timer??
+            // yea
+            enemy_team_active += 1;
         }
 
         if enemy_team.iter().all(|f| f.alive != true) {
@@ -186,7 +208,7 @@ fn battle(
     }
 }
 
-/// player select nove, gives usize
+/// player (YOU THE USER) select move, gives usize
 fn player_team_move_selection(
     game_data: &mut GameData,
     polycule_mate: usize,
@@ -240,7 +262,8 @@ fn player_team_girl_list(player_team: &mut Vec<Girl>) {
         iter += 1;
     }
 }
-
+/// choose a number to attack a enemy girl
+/// **this is decoupled from ```enemy_team_girl_list()``` for some reason?
 fn player_enemy_target_selection() -> usize {
     let player_move: usize =
         match basicgame::input("choose a girl to target your attack (pick number): ")
@@ -254,6 +277,12 @@ fn player_enemy_target_selection() -> usize {
         };
     player_move
 }
+
+// this is used by ai (or the enemy) to select their target
+fn enemy_player_target_selection() -> usize {}
+
+// this is used by ai (or the enemy) to select their moves
+fn enemy_team_move_selection() -> usize {}
 
 // data -------------------------------------------------------------------------
 
@@ -387,17 +416,17 @@ impl Move {
     /// do the move
     /// effects health, resistance and current effects based off move
     fn act_on_move(&self, target_girl: &mut Girl) {
-        self.move_impact(target_girl);
         target_girl.health += self.damage;
         target_girl.resistance += self.resistance_change;
         target_girl.current_effects.push(self.cause_effect.clone());
     }
 
-    /// this function is so when a move is acted apon
+    /// this function is like when a move is acted apon but doesnt actually do the effects
     /// it also does the printing of stuff related to it
     /// like damage numbers and like ... other stuff
     /// the reaction OOHHH BIG HILL
     fn move_impact(&self, target_girl: &mut Girl) {
+        // hp
         print!(
             "hp: {0} -> {1}",
             target_girl.health,
@@ -405,6 +434,23 @@ impl Move {
         );
         if target_girl.health + self.damage < target_girl.health / 5 {
             print!("CRIT!! by {0}", target_girl.health - self.damage);
+        }
+        println!("");
+        // resistance
+        print!(
+            "resistance: {0} -> {1}",
+            target_girl.resistance,
+            target_girl.resistance + self.resistance_change
+        );
+        if target_girl.resistance + self.resistance_change < target_girl.resistance / 5 {
+            print!(
+                "CRIT!! by {0}",
+                target_girl.resistance - self.resistance_change
+            );
+        }
+        println!("");
+        if target_girl.resistance <= 0 {
+            print!("{0} is now loves you", target_girl.name);
         }
         println!("");
     }
