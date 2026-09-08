@@ -1,9 +1,11 @@
 /// yurikisser-the-rust-terminal-game
 use ::basicgame::*;
+use core::num;
 use random::{self, Default, Source};
 use std::{
     self,
     time::{Duration, SystemTime, UNIX_EPOCH},
+    usize,
 };
 
 const PLAYER: usize = 0;
@@ -85,11 +87,11 @@ fn main() {
     /// a list of all effects currently in the game
     /// these are ment to be CLONED, use ```rust clone()```
 
-    const EFFECT_DATABASE: [Effect; 1] = [Effect::new("Hug", 3)];
+    static EFFECT_DATABASE: [Effect; 1] = [Effect::new("Hug", 3)];
 
     /// a list of all effects currently in the game
     /// these are ment to be `CLONED`, use ```rust clone()```
-    const MOVE_DATABASE: [Move; 1] = [Move::new("Hug", 0, -2, EFFECT_DATABASE[0])];
+    static MOVE_DATABASE: [Move; 1] = [Move::new("Hug", 0, -2, EFFECT_DATABASE[0])];
 
     let mut game_data: GameData = GameData::new(seed, random, time, EFFECT_DATABASE, MOVE_DATABASE);
 
@@ -138,25 +140,33 @@ fn battle(
 ) {
     let mut player_turn: bool = false;
     let mut enemy_turn: bool = true;
-    let turn_number: i16 = 0;
+    let mut turn_number: i16 = 0;
     clear_screen();
 
-    println!("BATTLE (log?) START!!");
-    println!("its turn {0}", turn_number);
+    println!("BATTLE  START!!");
     loop {
-        if player_turn == false {
+        println!("its turn {0}", turn_number);
+
+        if player_turn == true {
+            println!("enemy turn!!");
             enemy_turn = true;
-        } else if enemy_turn == false {
+            player_turn = false;
+        } else if enemy_turn == true {
+            println!("player turn!!");
             player_turn = true;
+            enemy_turn = false;
         }
 
-        let current_selected_player_move: usize =
-            player_team_move_selection(game_data, PLAYER, player_team);
-        enemy_team_girl_list(enemy_team);
-        let current_enemy_girl: usize = player_enemy_target_selection();
+        if player_turn == true {
+            let current_selected_player_move: usize =
+                player_team_move_selection(game_data, PLAYER, player_team);
+            enemy_team_girl_list(enemy_team);
+            let current_enemy_girl: usize = player_enemy_target_selection();
 
-        player_team[PLAYER].current_moves[current_selected_player_move]
-            .act_on_move(&mut enemy_team[current_enemy_girl]);
+            player_team[PLAYER].current_moves[current_selected_player_move]
+                .act_on_move(&mut enemy_team[current_enemy_girl]);
+        } else if enemy_turn == true {
+        }
 
         if enemy_team.iter().all(|f| f.alive != true) {
             println!("you won!!");
@@ -167,6 +177,9 @@ fn battle(
             println!("you lost!!");
             break;
         }
+        input("turn {1} end, progress to next? (press any to continue): ");
+        turn_number += 1;
+        clear_screen();
     }
     if clear_after_battle == true {
         enemy_team.clear();
@@ -190,9 +203,17 @@ fn player_team_move_selection(
     let dialog_selection = game_data.random.read_u64() as usize % player_team_start_dialog.len();
     player_team[polycule_mate].speak(player_team_start_dialog[dialog_selection]);
     player_team[polycule_mate].show_moves();
-    let player_move: usize = basicgame::input("choose a move (pick number): ")
-        .parse()
-        .unwrap();
+    let player_move: usize =
+        match basicgame::input("choose a girl to target your attack (pick number): ")
+            .parse::<usize>()
+        {
+            Ok(num) => num,
+            Err(_) => {
+                println!("expected a number!");
+                return 0;
+            }
+        };
+
     return player_move;
 }
 
@@ -222,9 +243,15 @@ fn player_team_girl_list(player_team: &mut Vec<Girl>) {
 
 fn player_enemy_target_selection() -> usize {
     let player_move: usize =
-        basicgame::input("choose a girl to target your attack (pick number): ")
-            .parse()
-            .unwrap();
+        match basicgame::input("choose a girl to target your attack (pick number): ")
+            .parse::<usize>()
+        {
+            Ok(num) => num,
+            Err(_) => {
+                println!("expected a number!");
+                return 0;
+            }
+        };
     player_move
 }
 
