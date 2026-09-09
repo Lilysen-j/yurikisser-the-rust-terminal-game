@@ -105,7 +105,14 @@ fn main() {
     big_space();
     println!("ok so your name is {0}, great. OH HEY HERE-", player.name);
     println!("here is one now!!");
-    let alice: Girl = Girl::new(String::from("alice"), false, 7, 100, vec![], vec![]);
+    let alice: Girl = Girl::new(
+        String::from("alice"),
+        false,
+        7,
+        100,
+        vec![],
+        vec![MOVE_DATABASE[0]],
+    );
     alice.stats();
     big_space();
     alice.speak("im evil");
@@ -169,7 +176,13 @@ fn battle(
             player_turn = true;
             enemy_turn = false;
         }
+        if enemy_team_active >= enemy_team.len() {
+            enemy_team_active = 0;
+        }
 
+        if player_team_active >= player_team.len() {
+            player_team_active = 0;
+        }
         if player_turn == true {
             let current_selected_player_move: usize =
                 player_team_move_selection(game_data, player_team_active, player_team);
@@ -187,6 +200,15 @@ fn battle(
             // do i want the enemy to go like pong where its like bouncy or whatever player turn
             // then enemy turn 1, then player, then enemy pretty much with enemys and player team on their own selection timer??
             // yea
+            let current_selected_enemy_move: usize =
+                enemy_team_move_selection(game_data, enemy_team_active, enemy_team);
+            let current_player_girl: usize = enemy_player_target_selection(game_data, player_team);
+            player_team_girl_list(player_team);
+            enemy_team[enemy_team_active].current_moves[current_selected_enemy_move]
+                .act_on_move(&mut player_team[current_player_girl]);
+            enemy_team[enemy_team_active].current_moves[current_selected_enemy_move]
+                .move_impact(&mut player_team[current_player_girl]);
+
             enemy_team_active += 1;
         }
 
@@ -279,10 +301,22 @@ fn player_enemy_target_selection() -> usize {
 }
 
 // this is used by ai (or the enemy) to select their target
-fn enemy_player_target_selection() -> usize {}
+fn enemy_player_target_selection(game_data: &mut GameData, player_team: &mut Vec<Girl>) -> usize {
+    let enemy_target: usize = game_data.random.read_u64() as usize % player_team.len();
+
+    enemy_target
+}
 
 // this is used by ai (or the enemy) to select their moves
-fn enemy_team_move_selection() -> usize {}
+fn enemy_team_move_selection(
+    game_data: &mut GameData,
+    enemy_girl: usize,
+    enemy_team: &mut Vec<Girl>,
+) -> usize {
+    let enemy_choice: usize =
+        game_data.random.read_u64() as usize % enemy_team[enemy_girl].current_moves.len();
+    enemy_choice
+}
 
 // data -------------------------------------------------------------------------
 
