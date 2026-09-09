@@ -212,15 +212,26 @@ fn battle(
             enemy_team_active += 1;
         }
 
-        if enemy_team.iter().all(|f| f.alive != true) {
+        for f in player_team.iter_mut() {
+            f.update();
+        }
+        for g in enemy_team.iter_mut() {
+            g.update();
+        }
+
+        let player_lost = player_team.iter().all(|f| !f.alive || !f.part_of_polycule);
+        let enemy_lost = enemy_team.iter().all(|f| !f.alive || f.part_of_polycule);
+
+        if player_lost {
             println!("you won!!");
             break;
         }
 
-        if player_team.iter().all(|f| f.alive != true) {
+        if enemy_lost {
             println!("you lost!!");
             break;
         }
+
         input("turn {1} end, progress to next? (press any to continue): ");
         turn_number += 1;
         clear_screen();
